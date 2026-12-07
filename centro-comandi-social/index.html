@@ -185,6 +185,11 @@ input.inl,select.inl{width:auto;min-width:0}
 .pchip.on{color:var(--c);border-color:var(--c)}
 .wadd{display:flex;gap:6px;align-items:center;border:1px dashed var(--line);border-radius:10px;padding:8px;min-width:0}
 .wadd input{min-width:0;padding:6px 8px}
+.topics{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.topic{display:flex;flex-direction:column;gap:10px;min-width:0}
+.topic.avoid{border-color:var(--bad)}
+.topic h3{font-size:1.02rem}
+.caut{font-size:.86rem;background:var(--surface2);border-left:3px solid var(--warn);padding:8px 10px;border-radius:6px}
 .unrow{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
 .unrow:first-of-type{border-top:0;padding-top:0}
 svg text{font-family:var(--font-body);fill:var(--muted);font-size:11px}
@@ -225,7 +230,7 @@ var PRIO={alta:'Alta',media:'Media',bassa:'Bassa'};
 var DAYS=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 var DAYS_FULL=['lunedì','martedì','mercoledì','giovedì','venerdì','sabato','domenica'];
 var MONTHS=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-var SAMPLE_TAGS=['negozioitaliano','vetrina','shopsmall','negozidiquartiere'];
+var SAMPLE_TAGS=['journaling','bulletjournal','planner','cartoleria'];
 var PAGES=[
   {id:'settimana',t:'La mia settimana',g:'Inizia da qui',i:'week'},
   {id:'panoramica',t:'Panoramica',g:'Analisi',i:'home'},
@@ -346,7 +351,7 @@ function demoStats(){
   var key=ymd(today());
   if(_demo&&_demo.k===key) return _demo.v;
   var r=rng(7),t0=today();
-  var caps=['3 errori in vetrina che fanno scappare i clienti','Dietro le quinte: preparo il banco del sabato','Prima e dopo: il corner rifatto in un pomeriggio','Cosa dico a chi chiede lo sconto','Il prodotto che vende di più (e non te lo aspetti)','Rispondo alle vostre domande sul negozio','Un giorno in negozio in 30 secondi','Come scrivo la lavagna fuori dal negozio','Il trucco per far entrare chi passa davanti','Novità in arrivo: guarda cosa ho scelto','3 idee per il pacco regalo','Il cliente più curioso della settimana'];
+  var caps=['Il mio journal è un disastro, e va bene così','Prompt di journaling per quando la testa fa rumore','Haul di cartoleria: cosa tengo e cosa rendo','Recap del mese: cosa è andato storto','Una giornata normale, senza filtri','Il mio sistema per la settimana','Skincare: cosa è rimasto nel bagno','Cosa ho letto questo mese','Il quaderno che non ho mai usato','Il setup anti-ansia della scrivania','Cosa ho speso questo mese, senza giri di parole','Ho provato un planner nuovo'];
   var types=['Reel','Reel','Reel','Carosello','Foto'];
   function mk(plat,n,base){
     var out=[],d=new Date(t0);
@@ -365,7 +370,7 @@ function demoStats(){
   _demo={k:key,v:v};return v;
 }
 function demoTrends(tags){
-  var r=rng(11),t0=today(),names=['@bottega.dolce','@negozio_di_via','@vetrina.viva','@mercatino.chic','@bancodelmese','@il_retro_bottega'],items=[];
+  var r=rng(11),t0=today(),names=['@creator.esempio1','@creator.esempio2','@creator.esempio3','@creator.esempio4','@creator.esempio5','@creator.esempio6'],items=[];
   tags.forEach(function(tg){
     (tg.platforms||['ig','tt']).forEach(function(p){
       for(var i=0;i<8;i++) items.push({tag:tg.tag,platform:p,creator:names[Math.floor(r()*names.length)],views:Math.round(20000*Math.exp((r()-.3)*2.2)),date:ymd(addDays(t0,-Math.floor(r()*88))),url:'',caption:'Esempio di post con #'+tg.tag});
@@ -386,9 +391,9 @@ function statsFor(a){
 function platsOf(st){ return PORDER.filter(function(k){return st.demo||(st.followers&&st.followers[k]>0)||(st.posts&&(st.posts[k]||[]).length);}); }
 function tagsOf(a){ return (a.hashtags&&a.hashtags.length)?a.hashtags:SAMPLE_TAGS.map(function(t){return {tag:t,platforms:['ig','tt'],active:true};}); }
 function trendsFor(a){
-  var real=S.trends[a.id];
-  if(real&&real.items&&real.items.length) return {items:real.items,dataAsOf:real.dataAsOf,demo:false};
-  return {items:demoTrends(tagsOf(a).filter(function(t){return t.active!==false;})),dataAsOf:ymd(today()),demo:true};
+  var real=S.trends[a.id]||{},items=real.items||[],topics=real.topics||[];
+  if(items.length||topics.length) return {items:items,topics:topics,formats:real.formats||[],hashtags:real.hashtags||[],limits:real.limits||[],method:real.method||'',dataAsOf:real.dataAsOf||real.itemsAsOf||ymd(today()),itemsAsOf:real.itemsAsOf||real.dataAsOf,demo:false};
+  return {items:demoTrends(tagsOf(a).filter(function(t){return t.active!==false;})),topics:[],formats:[],hashtags:[],limits:[],method:'',dataAsOf:ymd(today()),itemsAsOf:ymd(today()),demo:true};
 }
 
 /* ---------- analisi ---------- */
@@ -713,14 +718,28 @@ function pPosts(){
   node.appendChild(box);draw();
   return node;
 }
-function pTrend(){
-  var a=acc(),tr=trendsFor(a),f=S.ui.trend,node=h('div',null);
-  node.appendChild(pageHead('Trend','Cosa sta funzionando in questo momento negli hashtag che segui.'));
-  if(tr.demo) node.appendChild(h('div',{class:'banner'},h('strong',null,'Dati di esempio.'),'Importa i risultati dei tuoi hashtag da Impostazioni per vedere quelli veri.'));
+function topicCard(t,a){
+  var src=(t.sources||[]).filter(function(x){return safeUrl(x.url);});
+  var kids=[
+    h('div',{class:'row'},h('span',{class:'pill '+(t.avoid?'bad':'acc')},t.area),(t.format&&!t.avoid)?h('span',{class:'pill'},t.format):null,t.avoid?h('span',{class:'pill bad'},'Da non seguire'):null),
+    h('h3',null,t.title),h('p',null,t.what),
+    t.use?h('div',null,h('div',{class:'lbl'},'Come usarlo'),h('p',null,t.use)):null,
+    t.caution?h('p',{class:'caut'},h('strong',null,'Attenzione. '),t.caution):null,
+    src.length?h('p',{class:'small muted'},'Fonti: ',src.map(function(x,i){return [i?' · ':'',h('a',{href:x.url,target:'_blank',rel:'noopener'},x.name)];})):null
+  ];
+  if(!t.avoid&&t.idea) kids.push(h('div',null,h('button',{class:'btn sm',onclick:function(){
+    if(a.demo){toast('Crea un account in Impostazioni per salvare le idee.');return;}
+    newIdea(a,t.idea,t.hook||'',{format:t.format||'',tags:['trend'],notes:'Da trend: '+t.title});
+    toast('Idea aggiunta in Idee.');
+  }},icon('plus'),'Crea idea')));
+  return h('article',{class:'card topic'+(t.avoid?' avoid':'')},kids);
+}
+function postsSection(a,tr,f){
   var out=h('div',{class:'stack'});
   function draw(){
     var cut0=addDays(today(),-f.days),tags=tagsOf(a).filter(function(t){return t.active!==false;});
-    var items=tr.items.filter(function(i){var d=parseYmd(i.date);return (!f.plat||i.platform===f.plat)&&(!d||d>=cut0)&&(!f.q||((i.tag+' '+(i.creator||'')+' '+(i.caption||'')).toLowerCase().indexOf(f.q.toLowerCase())>=0));});
+    var qq=qnorm(f.tq);
+    var items=tr.items.filter(function(i){var d=parseYmd(i.date);return (!f.plat||i.platform===f.plat)&&(!d||d>=cut0)&&(!qq||((i.tag+' '+(i.creator||'')+' '+(i.caption||'')).toLowerCase().replace(/#/g,'').indexOf(qq)>=0));});
     var cards=h('div',{class:'grid g3'},tags.map(function(t){
       var it=items.filter(function(i){return i.tag===t.tag;}),tot=it.reduce(function(x,y){return x+(y.views||0);},0);
       return h('div',{class:'card'},h('div',{class:'lbl'},'#'+t.tag),h('div',{class:'big'},fmt(tot)),h('div',{class:'small muted'},'visualizzazioni su '+it.length+' post'));
@@ -733,11 +752,67 @@ function pTrend(){
         h('div',{class:'card'},h('h2',null,'Post più visti'),tops.length?h('div',{class:'top5'},tops.map(function(i){return h('div',{class:'it'},pdot(i.platform),h('div',{style:'min-width:0'},h('div',{class:'cap'},i.caption||'#'+i.tag),h('div',{class:'small muted'},i.creator+' · #'+i.tag+' · '+fmtDate(i.date))),h('strong',{class:'num'},fmt(i.views)));})):emptyBox('Nessun risultato con questi filtri.')),
         h('div',{class:'card'},h('h2',null,'Creator più visti'),crs.length?h('div',{class:'top5'},crs.map(function(c,i){return h('div',{class:'it'},h('span',{class:'muted num'},String(i+1)),h('div',{class:'cap'},c.k),h('strong',{class:'num'},fmt(c.v)));})):emptyBox('Nessun creator con questi filtri.'))));
   }
+  var wrap=h('div',null,
+    h('div',{class:'tools'},
+      h('select',{'aria-label':'Piattaforma',onchange:function(e){f.plat=e.target.value;draw();}},h('option',{value:''},'Tutte'),['ig','tt'].map(function(p){return h('option',{value:p,selected:f.plat===p},PL[p].n);})),
+      h('select',{'aria-label':'Periodo',onchange:function(e){f.days=+e.target.value;draw();}},[7,30,90].map(function(n){return h('option',{value:n,selected:f.days===n},'Ultimi '+n+' giorni');}))),
+    out);
+  draw();
+  return wrap;
+}
+function qnorm(v){return String(v||'').toLowerCase().replace(/#/g,'').trim();}
+function pTrend(){
+  var a=acc(),tr=trendsFor(a),f=S.ui.trend,node=h('div',null),hasTopics=tr.topics.length>0;
+  var how=h('button',{class:'btn',onclick:function(){
+    openModal('Come si aggiornano i trend',
+      h('div',{class:'stack',style:'gap:10px'},
+        h('p',null,'Questa pagina non va su internet da sola: un sito aperto nel browser non può leggere Instagram o TikTok.'),
+        h('p',null,'Per aggiornarla scrivi a Claude, in chat: «aggiorna i trend». Cerca sul web e riscrive questa sezione, con le fonti.'),
+        h('p',null,'Per le classifiche vere dei post (le visualizzazioni di ogni singolo post) servono i dati delle piattaforme: un file CSV da caricare in Impostazioni, oppure Claude con l\'estensione Chrome sul tuo computer, che legge Instagram mentre sei collegata.')),
+      function(close){return h('button',{class:'btn primary',onclick:close},'Ho capito');});
+  }},'Come li aggiorno');
+  node.appendChild(pageHead('Trend',hasTopics?('Aggiornati il '+fmtDate(tr.dataAsOf)+'. '+tr.method):'Cosa sta funzionando in questo momento.',how));
+  if(tr.demo) node.appendChild(h('div',{class:'banner'},h('strong',null,'Dati di esempio.'),'Chiedi a Claude di aggiornare i trend, oppure importa i risultati dei tuoi hashtag da Impostazioni.'));
+
+  var areas=[];tr.topics.forEach(function(t){if(areas.indexOf(t.area)<0)areas.push(t.area);});
+  var count=h('span',{class:'small muted',role:'status','aria-live':'polite'});
+  var dyn=h('div',null);
+  function srcNames(x){return (x.sources||[]).map(function(y){return y.name;}).join(' ');}
+  function drawAll(){
+    var q=qnorm(f.tq),parts=[];
+    function hit(arr){return !q||arr.join(' ').toLowerCase().replace(/#/g,'').indexOf(q)>=0;}
+    var topics=tr.topics.filter(function(t){return (!f.area||t.area===f.area)&&hit([t.title,t.what,t.use,t.caution,t.idea,t.hook,t.area,t.format,srcNames(t)]);});
+    var formats=f.area?[]:tr.formats.filter(function(x){return hit([x.title,x.detail,x.source]);});
+    var tags=f.area?[]:tr.hashtags.filter(function(g){return hit([g.group,(g.tags||[]).join(' '),g.note]);});
+    var limits=(f.area||q)?[]:tr.limits;
+    if(hasTopics){
+      count.textContent=(q||f.area)?(topics.length+' argomenti su '+tr.topics.length):(tr.topics.length+' argomenti');
+      parts.push(h('h2',{style:'margin-bottom:12px'},'Argomenti del momento'));
+      parts.push(topics.length?h('div',{class:'topics'},topics.map(function(t){return topicCard(t,a);})):emptyBox(q?('Nessun argomento per «'+f.tq.trim()+'».'):'Nessun argomento in questa area.'));
+      if(formats.length) parts.push(h('div',{class:'card',style:'margin-top:16px'},h('h2',null,'Formati che funzionano ora'),
+        h('ul',{class:'ins'},formats.map(function(x){return h('li',null,h('strong',null,x.title+'. '),x.detail,safeUrl(x.url)?[' ',h('a',{href:x.url,target:'_blank',rel:'noopener'},x.source||'Fonte')]:null);}))));
+      if(tags.length) parts.push(h('div',{class:'card',style:'margin-top:16px'},h('h2',null,'Hashtag da tenere d\'occhio'),
+        h('div',{class:'stack',style:'gap:12px'},tags.map(function(g){
+          return h('div',null,h('div',{class:'lbl'},g.group),g.tags&&g.tags.length?h('div',{class:'chips',style:'margin-top:6px'},g.tags.map(function(x){return h('span',{class:'pill'},'#'+x);})):null,
+            g.note?h('p',{class:'small muted',style:'margin-top:6px'},g.note,safeUrl(g.url)?[' ',h('a',{href:g.url,target:'_blank',rel:'noopener'},g.source||'Fonte')]:null):null);}))));
+      if(limits.length) parts.push(h('div',{class:'card',style:'margin-top:16px'},h('h2',null,'Cosa questa pagina non sa'),h('ul',{class:'ins',style:'--c:var(--warn)'},limits.map(function(x){return h('li',null,x);}))));
+    } else count.textContent='';
+    var hs=h('div',{style:'margin-top:24px'});
+    if(tr.items.length){
+      hs.appendChild(h('h2',{style:'margin-bottom:12px'},'Post degli hashtag che segui'+(tr.demo?'':' · dati del '+fmtDate(tr.itemsAsOf||tr.dataAsOf))));
+      hs.appendChild(postsSection(a,tr,f));
+    } else if(hasTopics){
+      hs.appendChild(h('div',{class:'card'},h('h2',null,'Post degli hashtag che segui'),h('p',{class:'muted'},'Nessun dato sui singoli post. Per vederli qui, importa un CSV in Impostazioni o usa Claude con Chrome (vedi «Come li aggiorno»).')));
+    }
+    parts.push(hs);
+    dyn.replaceChildren.apply(dyn,parts);
+  }
   node.appendChild(h('div',{class:'tools'},
-    h('input',{type:'search',class:'grow',placeholder:'Cerca hashtag, creator o testo','aria-label':'Cerca',value:f.q,oninput:function(e){f.q=e.target.value;draw();}}),
-    h('select',{'aria-label':'Piattaforma',onchange:function(e){f.plat=e.target.value;draw();}},h('option',{value:''},'Tutte'),['ig','tt'].map(function(p){return h('option',{value:p,selected:f.plat===p},PL[p].n);})),
-    h('select',{'aria-label':'Periodo',onchange:function(e){f.days=+e.target.value;draw();}},[7,30,90].map(function(n){return h('option',{value:n,selected:f.days===n},'Ultimi '+n+' giorni');}))));
-  node.appendChild(out);draw();
+    h('input',{type:'search',class:'grow',placeholder:hasTopics?'Cerca: argomenti, formati, hashtag, post':'Cerca nei post e negli hashtag','aria-label':'Cerca nei trend',value:f.tq||'',oninput:function(e){f.tq=e.target.value;drawAll();}}),
+    hasTopics?h('select',{'aria-label':'Area',onchange:function(e){f.area=e.target.value;drawAll();}},h('option',{value:''},'Tutte le aree'),areas.map(function(x){return h('option',{value:x,selected:f.area===x},x);})):null,
+    count));
+  node.appendChild(dyn);
+  drawAll();
   node.appendChild(h('div',{class:'card',style:'margin-top:16px'},h('div',{class:'cardhead'},h('h2',null,'Hashtag che segui')),hashtagEditor(a)));
   return node;
 }
@@ -1184,7 +1259,7 @@ function pSettings(){
       h('p',{class:'small muted'},'CSV con una riga per post trovato. Colonne: hashtag, piattaforma, creator, visualizzazioni, data, link, didascalia. Sostituisce i trend importati prima.'),
       h('div',{class:'row'},h('div',{class:'field'},h('label',{for:'tfile'},'File'),file2),h('button',{class:'btn primary',onclick:function(){
         var f=file2.files&&file2.files[0];if(!f){msg2.textContent='Scegli prima un file CSV.';return;}
-        f.text().then(function(t){var it=importTrends(t),doc={dataAsOf:ymd(today()),items:it};S.trends[a.id]=doc;setDoc('trends/'+a.id,doc);toast('Importati '+it.length+' post.');render();}).catch(function(e){msg2.textContent=e.message||'Importazione non riuscita.';});
+        f.text().then(function(t){var it=importTrends(t),prev=S.trends[a.id],doc=Object.assign({},prev||{},{itemsAsOf:ymd(today()),items:it});S.trends[a.id]=doc;if(prev)updDoc('trends/'+a.id,{itemsAsOf:doc.itemsAsOf,items:it});else setDoc('trends/'+a.id,doc);toast('Importati '+it.length+' post.');render();}).catch(function(e){msg2.textContent=e.message||'Importazione non riuscita.';});
       }},'Importa trend')),msg2));
   }
   node.appendChild(stack);
